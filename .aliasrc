@@ -42,5 +42,5 @@
   alias du="ncdu --color dark -rr -x --exclude .git --exclude node_modules"
 
 # editors
-  alias zed='open -a "Zed Preview"'
+  alias zed='open -a "Zed"'
   alias vi='nvim'

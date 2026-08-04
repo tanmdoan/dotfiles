@@ -144,8 +144,4 @@
   "collaboration_panel": {
     "dock": "right",
   },
-  // Move some unnecessary panels to the left
-  "notification_panel": {
-    "dock": "right",
-  },
 }

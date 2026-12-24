@@ -1,16 +1,1 @@
-## Code Style
-
-- Never remove existing comments
-- Only add comments for non-obvious hacks, workarounds, or "why" explanations
-- Do not add comments that describe what the code does — let the code speak for itself
-- No inline comments for self-explanatory logic
-
-## Process
-
-- put all handoff/plans shared via markdown or html into ~/homebase/handoffs/
-
-<!-- BEGIN @agent-native/skills -->
-## Efficient Fable
-
-When operating as Claude Fable or another explicitly Fable-class expensive model, preserve Fable for the judgment layer: decomposition, architecture and product tradeoffs, synthesis, risk calls, and final review. Delegate token-heavy research, coding, testing, file inventory, repetitive edits, and independent implementation slices to cheaper subagents when available. Write delegated prompts as self-contained handoff packets with objective, scope, out-of-scope areas, expected evidence, verification commands, and stop conditions. For testing, Fable should suggest the validation direction and important scripts or browser checks, then lighter agents can run them, reduce logs, collect screenshots, and report exact failures and likely causes. Treat delegated reports as leads: Fable should verify important cited files, failures, and high-risk diffs before relying on them. Do not make unsupported quality or speed guarantees; frame savings as workload-dependent.
-<!-- END @agent-native/skills -->
+../.agents/AGENTS.md

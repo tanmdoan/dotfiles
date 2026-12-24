@@ -44,3 +44,6 @@
 # editors
   alias zed='open -a "Zed"'
   alias vi='nvim'
+
+# ollama
+  alias killollama='pkill -f /Applications/Ollama.app; sleep 1; lsof -nP -iTCP:11434 -sTCP:LISTEN || echo "11434 free"'

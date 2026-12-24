@@ -1,3 +1,9 @@
 [user]
 	name = Tan Doan
 	email = tdoan87@gmail.com
+[push]
+	autoSetupRemote = true
+# Machine-specific overrides (e.g. a work email), not tracked here. Keep this
+# last so its values win.
+[include]
+	path = ~/.gitconfig.local

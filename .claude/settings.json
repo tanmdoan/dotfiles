@@ -1,8 +1,10 @@
 {
   "advisorModel": "fable",
-  "alwaysThinkingEnabled": true,
+  "apiKeyHelper": "/usr/bin/security find-generic-password -s pioneerworks-ai-gateway -w",
+  "alwaysThinkingEnabled": false,
   "editorMode": "vim",
-  "effortLevel": "xhigh",
+  "effortLevel": "high",
+  "outputStyle": "concise",
   "enabledPlugins": {
     "code-simplifier@claude-plugins-official": true,
     "codex@openai-codex": true,
@@ -10,7 +12,11 @@
     "warp@claude-code-warp": true
   },
   "env": {
-    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "true"
+    "ANTHROPIC_BASE_URL": "https://ai-gateway.vercel.sh",
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1000000",
+    "ENABLE_TOOL_SEARCH": "true"
   },
   "extraKnownMarketplaces": {
     "claude-code-warp": {
@@ -85,7 +91,7 @@
       }
     ]
   },
-  "model": "opus[1m]",
+  "model": "moonshotai/kimi-k3",
   "permissions": {
     "defaultMode": "auto"
   },

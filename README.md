@@ -23,7 +23,7 @@ symlinks every config and runs the hooks automatically:
 - **pre_deploy** — removes app-rewritten files (Claude / Zed settings) so the
   symlinks win on redeploy.
 - **post_deploy** — runs `brew bundle` (installs everything in `Brewfile`),
-  installs bun + dmux, mirrors skills into `~/.agents`, and wires
+  mirrors skills into `~/.agents`, and wires
   `~/.zshrc.local` into `~/.zshrc` once that file exists.
 
 ## Shell (`~/.zshrc`)

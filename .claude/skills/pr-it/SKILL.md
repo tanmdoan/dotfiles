@@ -31,7 +31,7 @@ If omitted, auto-detect per step 3.
      `ISSUE-ID: <issue title>` plus a short body. **Let the pre-commit hook run.**
    - Hook reality (this repo): `bin/git-hooks/pre-commit` stylelints **all** staged
      `client/**/*.scss` (incl. `lib/`), eslints/prettifies staged `.js/.ts(x)` only,
-     and runs rubocop/ag checks. Worktrees under `.dmux/worktrees/` have **no
+     and runs rubocop/ag checks. Fresh worktrees have **no
      `node_modules`** — run `bun install` in `client/` first so the hook can
      execute, rather than reaching for `--no-verify`. Only use `--no-verify` if a
      hook check is failing for a reason genuinely unrelated to the change, and say

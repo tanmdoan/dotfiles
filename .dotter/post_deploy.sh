@@ -2,6 +2,13 @@
 
 set -uo pipefail
 
+# dotter runs hooks from the repo root.
+REPO="$PWD"
+export REPO
+PROFILE="$("$REPO/scripts/active-profile.sh")" || exit 1
+
+"$REPO/scripts/claude-settings.sh" compose "$PROFILE" || exit 1
+
 # Keep ~/.agents/skills mirrored to the dotter-managed ~/.claude/skills so the
 # Vercel agent-skill runtime and Claude Code see the same repo-sourced skills.
 # Repo is the source of truth; this only points the folder, it never writes skills.

@@ -50,8 +50,8 @@ esac
 # Load rbenv automatically
 export PATH="$HOME/.rbenv/bin:$PATH"
 
-# 9to5
-source ~/.9to5rc
+# 9to5 (work profile only)
+[[ -f ~/.9to5rc ]] && source ~/.9to5rc
 
 # postgres
 export PATH="/opt/homebrew/opt/postgresql@15/bin:$PATH"

@@ -1,0 +1,2 @@
+[alias]
+	jira = !hops jira

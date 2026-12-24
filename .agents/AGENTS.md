@@ -9,9 +9,11 @@
 - Do not add comments that describe what the code does — let the code speak for itself
 - No inline comments for self-explanatory logic
 
+{{#if work}}
 ## Process
 
 - put all handoff/plans shared via markdown or html into ~/homebase/handoffs/
+{{/if}}
 
 <!-- BEGIN @agent-native/skills -->
 

@@ -17,6 +17,10 @@ if [ ! -f "$REPO/.dotter/global.toml" ]; then
   exit 1
 fi
 
+export REPO
+PROFILE="$("$REPO/scripts/active-profile.sh")"
+echo "pre_deploy: profile $PROFILE"
+
 # Strict JSON: deep-merge live into repo. Live wins on shared keys, repo-only
 # keys stay, and arrays are replaced whole.
 merge_json_back() {
@@ -94,28 +98,18 @@ if [ -f ~/.gitconfig ] && [ ! -L ~/.gitconfig ] && [ ! -e ~/.gitconfig.local ] \
   echo "pre_deploy: copied existing ~/.gitconfig to ~/.gitconfig.local"
 fi
 
-merge_json_back .claude/settings.json ~/.claude/settings.json
+"$REPO/scripts/claude-settings.sh" split "$PROFILE"
 merge_json_back .claude/keybindings.json ~/.claude/keybindings.json
 copy_back zed/settings.json ~/.config/zed/settings.json
 copy_back zed/keymap.json ~/.config/zed/keymap.json
 copy_back nvim/lazy-lock.json ~/.config/nvim/lazy-lock.json
 copy_back karabiner.json ~/.config/karabiner/karabiner.json
 
-# Accepts both `"src" = "~/target"` and inline tables with `target` in any position.
-MAPPINGS="$(awk -F'"' '
-  /^"[^"]+" *= */ {
-    if (match($0, /target *= *"[^"]+"/)) {
-      t = substr($0, RSTART, RLENGTH)
-      sub(/^target *= *"/, "", t)
-      sub(/"$/, "", t)
-      print $2 "\t" t
-    } else {
-      print $2 "\t" $4
-    }
-  }
-' "$REPO/.dotter/global.toml")"
-
-while IFS=$'\t' read -r source target; do
+# Templates are rendered into regular files that dotter tracks itself, so a
+# rendered target must not be treated as foreign. Only files dotter does not
+# own, and that differ from the repo, get moved aside.
+while IFS=$'\t' read -r source target type; do
   [ -n "$source" ] || continue
+  [ "$type" = template ] && continue
   backup_unmanaged "$source" "$target"
-done <<<"$MAPPINGS"
+done < <("$REPO/scripts/mappings.sh" "$REPO/.dotter/global.toml" "$PROFILE")

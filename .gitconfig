@@ -6,4 +6,5 @@
 # Machine-specific overrides (e.g. a work email), not tracked here. Keep this
 # last so its values win.
 [include]
+	path = ~/.gitconfig.profile
 	path = ~/.gitconfig.local

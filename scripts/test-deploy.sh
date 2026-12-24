@@ -1,6 +1,7 @@
 #!/bin/bash
-# Dry-run `dotter deploy` against a throwaway HOME and a throwaway copy of the
-# repo, with brew stubbed, so nothing on the real machine changes.
+# Run `dotter deploy` for each profile (work, personal) against a throwaway HOME
+# and a throwaway copy of the repo, with brew stubbed, so nothing on the real
+# machine changes.
 #
 # Usage: scripts/test-deploy.sh [--keep]
 
@@ -12,10 +13,9 @@ KEEP=0
 REAL_HOME="$HOME"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-test.XXXXXX")"
-FAKE_HOME="$SANDBOX/home"
-WORK="$SANDBOX/repo"
 STUBS="$SANDBOX/stubs"
 STUB_LOG="$SANDBOX/stub-calls.log"
+PROFILES=(work personal)
 
 if [ "$SANDBOX" = "$REAL_HOME" ] || [ -z "$SANDBOX" ]; then
   echo "refusing to run: sandbox resolves to the real home" >&2
@@ -31,16 +31,12 @@ cleanup() {
 }
 trap cleanup EXIT
 
-mkdir -p "$FAKE_HOME" "$STUBS"
+mkdir -p "$STUBS"
 
 repo_fingerprint() {
   { git -C "$REPO" status --porcelain=v1; git -C "$REPO" diff; } | shasum
 }
 REPO_BEFORE="$(repo_fingerprint)"
-
-# Copy the working tree (committed and uncommitted). pre_deploy writes back into
-# the repo and dotter writes .dotter/cache*, so the real repo must stay untouched.
-rsync -a --exclude .git --exclude '.dotter/cache' --exclude '.dotter/cache.toml' "$REPO/" "$WORK/"
 
 cat >"$STUBS/brew" <<EOF
 #!/bin/bash
@@ -62,6 +58,9 @@ ln -s "$(command -v jq)" "$TOOLS/jq"
 STUB_PATH="$STUBS:"
 BREW_PREFIXES_FOR_RUN="$SANDBOX/no-such-prefix"
 
+# Set per profile by setup_profile.
+PROFILE="" FAKE_HOME="" WORK=""
+
 run_dotter() {
   (
     cd "$WORK"
@@ -70,7 +69,7 @@ run_dotter() {
       PATH="$STUB_PATH$TOOLS:/usr/bin:/bin:/usr/sbin:/sbin" \
       BREW_PREFIXES="$BREW_PREFIXES_FOR_RUN" \
       TERM="${TERM:-xterm}" \
-      dotter deploy -v "$@"
+      dotter deploy -v -y "$@" </dev/null
   )
 }
 
@@ -86,86 +85,141 @@ check() {
   fi
 }
 
-echo "== 1. fresh deploy; HOME already holds files from a work setup script =="
-printf 'export FAKE=1\n' >"$FAKE_HOME/.zshrc"
-printf '[user]\n\tname = Work Person\n\temail = work@example.com\n' >"$FAKE_HOME/.gitconfig"
-mkdir -p "$FAKE_HOME/.config/nvim"
-printf -- '-- preexisting\n' >"$FAKE_HOME/.config/nvim/init.lua"
-run_dotter
+setup_profile() {
+  PROFILE="$1"
+  FAKE_HOME="$SANDBOX/$PROFILE/home"
+  WORK="$SANDBOX/$PROFILE/repo"
+  mkdir -p "$FAKE_HOME"
+  # Copy the working tree (committed and uncommitted). pre_deploy writes back into
+  # the repo and dotter writes .dotter/cache*, so the real repo must stay untouched.
+  rsync -a --exclude .git --exclude '.dotter/cache' --exclude '.dotter/cache.toml' \
+    --exclude '.dotter/local.toml' "$REPO/" "$WORK/"
+  printf 'packages = ["%s"]\n\n[files]\n\n[variables]\n' "$PROFILE" >"$WORK/.dotter/local.toml"
+}
 
-echo
-echo "== 2. checks =="
-# Same mapping extraction as pre_deploy.sh; the count assertion below catches
-# any mapping form that parsing would silently skip.
-awk -F'"' '
-  /^"[^"]+" *= */ {
-    if (match($0, /target *= *"[^"]+"/)) {
-      t = substr($0, RSTART, RLENGTH)
-      sub(/^target *= *"/, "", t)
-      sub(/"$/, "", t)
-      print $2 "\t" t
-    } else {
-      print $2 "\t" $4
-    }
-  }
-' "$WORK/.dotter/global.toml" >"$SANDBOX/mappings.tsv"
-expected_mappings="$(grep -c '^"' "$WORK/.dotter/global.toml")"
-check "all $expected_mappings mappings in global.toml were parsed" \
-  test "$expected_mappings" -gt 0 -a "$(wc -l <"$SANDBOX/mappings.tsv" | tr -d ' ')" = "$expected_mappings"
+LEAK_PATTERN='ai-gateway|aicodemetricsd|apiKeyHelper|homebase|pioneer'
 
-while IFS=$'\t' read -r src target; do
-  target="${target#\~/}"
-  check "$target exists" test -e "$FAKE_HOME/$target"
-  if [ -d "$WORK/$src" ]; then
-    check "$target has one symlink per repo file, and no stray regular files" bash -c \
-      "[ \"\$(find '$FAKE_HOME/$target' -type l | wc -l | tr -d ' ')\" = \"\$(find '$WORK/$src' -type f | wc -l | tr -d ' ')\" ] \
-        && ! find '$FAKE_HOME/$target' -type f ! -name '*.pre-dotter.bak*' | grep -q ."
+test_profile() {
+  setup_profile "$1"
+  local other
+  [ "$PROFILE" = work ] && other=personal || other=work
+
+  echo
+  echo "################ profile: $PROFILE ################"
+  echo
+  echo "== 1. fresh deploy; HOME already holds files from a work setup script =="
+  printf 'export FAKE=1\n' >"$FAKE_HOME/.zshrc"
+  printf '[user]\n\tname = Work Person\n\temail = work@example.com\n' >"$FAKE_HOME/.gitconfig"
+  mkdir -p "$FAKE_HOME/.config/nvim"
+  printf -- '-- preexisting\n' >"$FAKE_HOME/.config/nvim/init.lua"
+  run_dotter
+
+  echo
+  echo "== 2. checks =="
+  "$WORK/scripts/mappings.sh" "$WORK/.dotter/global.toml" "$PROFILE" >"$SANDBOX/$PROFILE/mappings.tsv"
+  check "mappings for $PROFILE were parsed" test -s "$SANDBOX/$PROFILE/mappings.tsv"
+
+  local src target type
+  while IFS=$'\t' read -r src target type; do
+    target="${target#\~/}"
+    check "$target exists" test -e "$FAKE_HOME/$target"
+    if [ "$type" = template ]; then
+      check "$target is a rendered regular file" test -f "$FAKE_HOME/$target" -a ! -L "$FAKE_HOME/$target"
+    elif [ -d "$WORK/$src" ]; then
+      check "$target has one symlink per repo file, and no stray regular files" bash -c \
+        "[ \"\$(find '$FAKE_HOME/$target' -type l | wc -l | tr -d ' ')\" = \"\$(find '$WORK/$src' -type f | wc -l | tr -d ' ')\" ] \
+          && ! find '$FAKE_HOME/$target' -type f ! -name '*.pre-dotter.bak*' | grep -q ."
+    else
+      check "$target links into the sandbox repo" bash -c \
+        "[ \"\$(readlink -f '$FAKE_HOME/$target')\" = \"\$(readlink -f '$WORK/$src')\" ]"
+    fi
+  done <"$SANDBOX/$PROFILE/mappings.tsv"
+
+  check "~/.agents/skills -> ~/.claude/skills" bash -c "[ \"\$(readlink '$FAKE_HOME/.agents/skills')\" = '$FAKE_HOME/.claude/skills' ]"
+  check "~/.zshrc sources ~/.zshrc.local" grep -qF '.zshrc.local' "$FAKE_HOME/.zshrc"
+  check "brew bundle ran (stubbed) against the sandbox Brewfile" grep -qF "brew bundle --file=$FAKE_HOME/Brewfile" "$STUB_LOG"
+  check "Brewfile is valid Ruby" ruby -c "$WORK/Brewfile"
+  check "work .gitconfig carried into ~/.gitconfig.local" grep -q work@example.com "$FAKE_HOME/.gitconfig.local"
+  check "work .gitconfig backed up" bash -c "grep -q work@example.com '$FAKE_HOME'/.gitconfig.pre-dotter.bak*"
+  check "pre-existing nvim/init.lua backed up" bash -c "grep -q preexisting '$FAKE_HOME'/.config/nvim/init.lua.pre-dotter.bak*"
+  check "pre-existing files did not stop the repo versions deploying" test -L "$FAKE_HOME/.gitconfig" -a -L "$FAKE_HOME/.config/nvim/init.lua"
+
+  echo
+  echo "== 2b. profile isolation =="
+  check "settings.json is a generated regular file" test -f "$FAKE_HOME/.claude/settings.json" -a ! -L "$FAKE_HOME/.claude/settings.json"
+  check "shared skill deployed" test -e "$FAKE_HOME/.claude/skills/efficient-fable/SKILL.md"
+  check "shared settings deployed" jq -e '.editorMode == "vim"' "$FAKE_HOME/.claude/settings.json"
+  if [ "$PROFILE" = work ]; then
+    check "work skill deployed" test -e "$FAKE_HOME/.claude/skills/pr-it/SKILL.md"
+    check "work gateway settings deployed" jq -e '.apiKeyHelper and .hooks and .model and .env.ANTHROPIC_BASE_URL' "$FAKE_HOME/.claude/settings.json"
+    check "work handoffs line rendered into CLAUDE.md" grep -q homebase "$FAKE_HOME/.claude/CLAUDE.md"
+    check "work handoffs line rendered into AGENTS.md" grep -q homebase "$FAKE_HOME/.codex/AGENTS.md" "$FAKE_HOME/.agents/AGENTS.md"
+    check "work shell config deployed" test -e "$FAKE_HOME/.9to5rc"
+    check "work gitconfig profile deployed" test -e "$FAKE_HOME/.gitconfig.profile"
   else
-    check "$target links into the sandbox repo" bash -c \
-      "[ \"\$(readlink -f '$FAKE_HOME/$target')\" = \"\$(readlink -f '$WORK/$src')\" ]"
+    check "no work skill on personal" test ! -e "$FAKE_HOME/.claude/skills/pr-it"
+    check "no work shell config on personal" test ! -e "$FAKE_HOME/.9to5rc"
+    check "no work gitconfig profile on personal" test ! -e "$FAKE_HOME/.gitconfig.profile"
+    # find -L: BSD grep -R does not follow file symlinks, which would make this vacuous.
+    check "no work-only text anywhere in the personal home" bash -c \
+      "[ -z \"\$(find -L '$FAKE_HOME' -type f ! -name '*.pre-dotter.bak*' ! -name .gitconfig.local -print0 | xargs -0 /usr/bin/grep -IlE '$LEAK_PATTERN')\" ]"
   fi
-done <"$SANDBOX/mappings.tsv"
-check "~/.agents/skills -> ~/.claude/skills" bash -c "[ \"\$(readlink '$FAKE_HOME/.agents/skills')\" = '$FAKE_HOME/.claude/skills' ]"
-check "~/.zshrc sources ~/.zshrc.local" grep -qF '.zshrc.local' "$FAKE_HOME/.zshrc"
-check "brew bundle ran (stubbed) against the sandbox Brewfile" grep -qF "brew bundle --file=$FAKE_HOME/Brewfile" "$STUB_LOG"
-check "Brewfile is valid Ruby" ruby -c "$WORK/Brewfile"
-check "work .gitconfig carried into ~/.gitconfig.local" grep -q work@example.com "$FAKE_HOME/.gitconfig.local"
-check "work .gitconfig backed up" bash -c "grep -q work@example.com '$FAKE_HOME'/.gitconfig.pre-dotter.bak*"
-check "pre-existing nvim/init.lua backed up" bash -c "grep -q preexisting '$FAKE_HOME'/.config/nvim/init.lua.pre-dotter.bak*"
-check "pre-existing files did not stop the repo versions deploying" test -L "$FAKE_HOME/.gitconfig" -a -L "$FAKE_HOME/.config/nvim/init.lua"
 
-echo
-echo "== 3. redeploy with app-rewritten files (pre_deploy merge path) =="
-rm -f "$FAKE_HOME/.claude/settings.json"
-printf '{"model":"sandbox-model","sandboxOnly":true}\n' >"$FAKE_HOME/.claude/settings.json"
-run_dotter
-check "settings.json is a symlink again" test -L "$FAKE_HOME/.claude/settings.json"
-check "live key merged back into sandbox repo copy" grep -q sandboxOnly "$WORK/.claude/settings.json"
-check "real repo unchanged by the deploy" test "$REPO_BEFORE" = "$(repo_fingerprint)"
+  echo
+  echo "== 3. settings routing: live edits go back to the base or the overlay =="
+  local live="$FAKE_HOME/.claude/settings.json"
+  local base="$WORK/claude/settings.base.json"
+  local overlay="$WORK/profiles/$PROFILE/claude/settings.json"
+  if [ "$PROFILE" = personal ]; then
+    # A home that previously ran the work profile still holds work keys.
+    jq -s '.[0] * .[1]' "$base" "$WORK/profiles/work/claude/settings.json" >"$live.seed"
+    mv "$live.seed" "$live"
+  fi
+  rm -f "$live.tmp"
+  jq '.theme = "sandbox-theme" | .newSharedKey = true | .model = "sandbox-model"' "$live" >"$live.tmp"
+  mv "$live.tmp" "$live"
+  run_dotter >"$SANDBOX/$PROFILE/route.log" 2>&1
+  check "edit to a shared key landed in the base" jq -e '.theme == "sandbox-theme" and .newSharedKey == true' "$base"
+  check "the new shared key was reported" grep -qF newSharedKey "$SANDBOX/$PROFILE/route.log"
+  check "the base never holds work-owned keys" jq -e '(has("apiKeyHelper") or has("hooks") or has("model") or (.env | has("ANTHROPIC_BASE_URL"))) | not' "$base"
+  if [ "$PROFILE" = work ]; then
+    check "edit to an overlay-owned key landed in the overlay" jq -e '.model == "sandbox-model"' "$overlay"
+    check "overlay keeps its gateway settings" jq -e '.apiKeyHelper and .hooks' "$overlay"
+  else
+    check "work-owned edits were dropped, not kept in the personal overlay" jq -e '. == {}' "$overlay"
+    check "composed settings hold no work-only text" bash -c "! grep -qE '$LEAK_PATTERN' '$live'"
+  fi
+  check "composed settings reflect the routed base" jq -e '.theme == "sandbox-theme"' "$live"
+  check "other profile's overlay was not touched" jq -e '. == {}' "$WORK/profiles/personal/claude/settings.json" 2>/dev/null \
+    || [ "$PROFILE" = personal ]
+  check "real repo unchanged by the deploy" test "$REPO_BEFORE" = "$(repo_fingerprint)"
 
-echo
-echo "== 4. idempotency =="
-before="$(find "$FAKE_HOME" -type l -exec readlink {} + | sort | shasum)"
-run_dotter
-after="$(find "$FAKE_HOME" -type l -exec readlink {} + | sort | shasum)"
-check "second deploy leaves the same symlinks" test "$before" = "$after"
+  echo
+  echo "== 4. idempotency =="
+  local before after
+  before="$(find "$FAKE_HOME" -type l -exec readlink {} + | sort | shasum)$(shasum <"$live")"
+  run_dotter >/dev/null 2>&1
+  after="$(find "$FAKE_HOME" -type l -exec readlink {} + | sort | shasum)$(shasum <"$live")"
+  check "second deploy leaves the same symlinks and settings" test "$before" = "$after"
+  check "no backup files accumulate on redeploy" bash -c \
+    "[ \"\$(find '$FAKE_HOME' -name '*.pre-dotter.bak.*' | wc -l | tr -d ' ')\" = 0 ]"
 
-echo
-echo "== 5. brew bundle failure must fail the deploy but not skip other hook steps =="
-touch "$SANDBOX/brew-fails"
-rm -f "$FAKE_HOME/.agents/skills"
-if run_dotter >"$SANDBOX/brew-fail.log" 2>&1; then
-  check "deploy fails when brew bundle fails" false
-else
-  check "deploy fails when brew bundle fails" grep -qF "'brew bundle' failed" "$SANDBOX/brew-fail.log"
-fi
-check "skills mirror still created despite brew failure" test -L "$FAKE_HOME/.agents/skills"
-rm -f "$SANDBOX/brew-fails"
+  echo
+  echo "== 5. brew bundle failure must fail the deploy but not skip other hook steps =="
+  touch "$SANDBOX/brew-fails"
+  rm -f "$FAKE_HOME/.agents/skills"
+  if run_dotter >"$SANDBOX/$PROFILE/brew-fail.log" 2>&1; then
+    check "deploy fails when brew bundle fails" false
+  else
+    check "deploy fails when brew bundle fails" grep -qF "'brew bundle' failed" "$SANDBOX/$PROFILE/brew-fail.log"
+  fi
+  check "skills mirror still created despite brew failure" test -L "$FAKE_HOME/.agents/skills"
+  rm -f "$SANDBOX/brew-fails"
 
-echo
-echo "== 6. brew installed but not on PATH (fresh Homebrew): post_deploy must find it =="
-mkdir -p "$SANDBOX/prefix/bin"
-cat >"$SANDBOX/prefix/bin/brew" <<EOF
+  echo
+  echo "== 6. brew installed but not on PATH (fresh Homebrew): post_deploy must find it =="
+  mkdir -p "$SANDBOX/prefix/bin"
+  cat >"$SANDBOX/prefix/bin/brew" <<EOF
 #!/bin/bash
 if [ "\$1" = shellenv ]; then
   echo 'export PATH="$SANDBOX/prefix/bin:\$PATH"'
@@ -174,27 +228,58 @@ fi
 echo "prefix-brew \$*" >>"$STUB_LOG"
 exit 0
 EOF
-chmod +x "$SANDBOX/prefix/bin/brew"
-STUB_PATH=""
-BREW_PREFIXES_FOR_RUN="$SANDBOX/prefix"
-run_dotter >"$SANDBOX/brew-prefix.log" 2>&1
-check "brew found via its install prefix and bundle ran" grep -qF "prefix-brew bundle --file=$FAKE_HOME/Brewfile" "$STUB_LOG"
+  chmod +x "$SANDBOX/prefix/bin/brew"
+  STUB_PATH=""
+  BREW_PREFIXES_FOR_RUN="$SANDBOX/prefix"
+  run_dotter >"$SANDBOX/$PROFILE/brew-prefix.log" 2>&1
+  check "brew found via its install prefix and bundle ran" grep -qF "prefix-brew bundle --file=$FAKE_HOME/Brewfile" "$STUB_LOG"
+
+  echo
+  echo "== 7. brew missing entirely, and no ~/.zshrc yet =="
+  BREW_PREFIXES_FOR_RUN="$SANDBOX/no-such-prefix"
+  rm -f "$FAKE_HOME/.zshrc"
+  if run_dotter >"$SANDBOX/$PROFILE/no-brew.log" 2>&1; then
+    check "deploy fails with a clear message when brew is missing" false
+  else
+    check "deploy fails with a clear message when brew is missing" grep -qF "brew not found" "$SANDBOX/$PROFILE/no-brew.log"
+  fi
+  check "missing ~/.zshrc only warns" grep -qF "~/.zshrc not found yet" "$SANDBOX/$PROFILE/no-brew.log"
+  STUB_PATH="$STUBS:"
+}
+
+echo "== 0. mapping parser covers every mapping in global.toml =="
+M="$REPO/scripts/mappings.sh"
+G="$REPO/.dotter/global.toml"
+total="$(grep -c '^"' "$G")"
+parsed=$(( $("$M" "$G" work | wc -l) + $("$M" "$G" personal | wc -l) - $("$M" "$G" none | wc -l) ))
+check "work + personal - shared == all $total mappings" test "$total" -gt 0 -a "$parsed" = "$total"
+for p in "${PROFILES[@]}"; do
+  check "profiles/$p has claude/owns.json and claude/settings.json" \
+    test -f "$REPO/profiles/$p/claude/owns.json" -a -f "$REPO/profiles/$p/claude/settings.json"
+done
+
+for p in "${PROFILES[@]}"; do
+  test_profile "$p"
+done
 
 echo
-echo "== 7. brew missing entirely, and no ~/.zshrc yet =="
-BREW_PREFIXES_FOR_RUN="$SANDBOX/no-such-prefix"
-rm -f "$FAKE_HOME/.zshrc"
-if run_dotter >"$SANDBOX/no-brew.log" 2>&1; then
-  check "deploy fails with a clear message when brew is missing" false
+echo "== 8. profile selection errors =="
+WORK="$SANDBOX/work/repo"
+FAKE_HOME="$SANDBOX/work/home"
+printf 'packages = ["work", "personal"]\n' >"$WORK/.dotter/local.toml"
+check "two profiles selected is rejected" bash -c "! REPO='$WORK' '$WORK/scripts/active-profile.sh'"
+printf 'packages = ["base"]\n' >"$WORK/.dotter/local.toml"
+check "no profile selected is rejected" bash -c "! REPO='$WORK' '$WORK/scripts/active-profile.sh'"
+rm "$WORK/.dotter/local.toml"
+if run_dotter >"$SANDBOX/no-local.log" 2>&1; then
+  check "deploy without local.toml fails" false
 else
-  check "deploy fails with a clear message when brew is missing" grep -qF "brew not found" "$SANDBOX/no-brew.log"
+  check "deploy without local.toml fails and names the file" grep -qF "local.toml" "$SANDBOX/no-local.log"
 fi
-check "missing ~/.zshrc only warns" grep -qF "~/.zshrc not found yet" "$SANDBOX/no-brew.log"
-STUB_PATH="$STUBS:"
 
 echo
 echo "== stub calls =="
-cat "$STUB_LOG"
+sort "$STUB_LOG" | uniq -c
 
 echo
 if [ "$failures" -eq 0 ]; then

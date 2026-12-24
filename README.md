@@ -11,11 +11,14 @@ One-time pre-reqs (manual):
 3. Install/update Xcode CLI tools: `xcode-select --install`
 4. Install dotter: `brew install dotter`
 
-Then clone this repo and deploy:
+Then clone this repo, pick this machine's profile once, and deploy:
 
 ```sh
+echo 'packages = ["work"]' > .dotter/local.toml   # or ["personal"]
 dotter deploy -v
 ```
+
+`.dotter/local.toml` is untracked and selects exactly one profile.
 
 That's it — you do **not** need a separate `brew install` step. `dotter deploy`
 symlinks every config and runs the hooks automatically:
@@ -32,6 +35,35 @@ symlinks every config and runs the hooks automatically:
 
 `pre_deploy` needs `jq` to merge JSON (macOS 15+ ships it).
 
+## Profiles (work / personal)
+
+Everything outside `profiles/` is shared. `profiles/<name>/` holds what only that
+machine gets, and `.dotter/global.toml` maps it under `[work.files]` /
+`[personal.files]`:
+
+- `profiles/work/skills/` — work-only Claude skills (Linear, Jira).
+- `profiles/work/9to5rc`, `profiles/work/gitconfig.profile` — work shell and git config.
+- `claude/CLAUDE.md` and the two `AGENTS.md` files are templates: the handoffs
+  section renders only for the work profile. They deploy as copies, so edit the
+  repo file, not `~/.claude/CLAUDE.md`.
+- Work and personal both keep machine-specific git values in the untracked
+  `~/.gitconfig.local`.
+
+**Claude settings** are generated, not symlinked: `claude/settings.base.json`
+(shared) deep-merged with `profiles/<name>/claude/settings.json` (overlay).
+`profiles/<name>/claude/owns.json` lists the settings paths that profile owns.
+On each deploy, `scripts/claude-settings.sh split` routes edits made to the live
+`~/.claude/settings.json` back: a path the active profile owns goes to its overlay,
+a path another profile owns is dropped, and anything else goes to the shared base.
+New keys default to shared, and the deploy prints them. If one is profile-specific,
+add its path to `owns.json` and move it into the overlay.
+
+To add a profile, create `profiles/<name>/claude/{owns.json,settings.json}` and a
+`[<name>]` section in `global.toml`, and add it to `PROFILES` in `scripts/test-deploy.sh`.
+
+This repo is public, so keep secrets and anything you would not publish out of the
+profile directories.
+
 ## Machine-specific, not in this repo
 
 - The Claude CLI (installs to `~/.local/bin`) and the `codex` CLI, which the
@@ -45,8 +77,44 @@ symlinks every config and runs the hooks automatically:
 
 ## Testing a deploy
 
-`scripts/test-deploy.sh` runs the whole flow against a throwaway `HOME` and a
+`scripts/test-deploy.sh` runs the whole flow for each profile against a throwaway `HOME` and a
 copy of the repo, with `brew` stubbed, and checks the result. Run it before pushing.
+
+## Verifying a new machine with an agent
+
+After the first `dotter deploy`, open Claude Code in this repo and paste this prompt.
+It checks that the behaviors above hold on the real machine. The agent should report
+what failed and why, and should not fix anything without asking.
+
+```text
+Verify this dotfiles setup on this machine. Read README.md first. Do not edit the
+repo or my home directory; report results as a pass/fail list.
+
+1. Profile: .dotter/local.toml exists, is untracked, and selects exactly one profile
+   (`scripts/active-profile.sh`). Tell me which profile.
+2. Run `scripts/test-deploy.sh`. It is sandboxed and safe. Every check must pass.
+3. Links: every target from `scripts/mappings.sh .dotter/global.toml <profile>` exists.
+   Non-template targets are symlinks into this repo (directories hold one symlink per
+   repo file); template targets (CLAUDE.md, the two AGENTS.md) are regular files.
+   List anything dangling or still a plain file at a managed path.
+4. Isolation: on `personal`, nothing work-only is deployed (no ~/.9to5rc, no
+   ~/.gitconfig.profile, no pr-it or update-pr-* skills, and no `homebase`,
+   `aicodemetricsd`, `apiKeyHelper` or `ai-gateway` in ~/.claude/settings.json or
+   ~/.claude/CLAUDE.md). On `work`, those are all present.
+5. Claude settings: ~/.claude/settings.json is a regular file equal to
+   `jq -S -s '.[0]*.[1]'` of claude/settings.base.json and the profile overlay,
+   apart from keys Claude Code added since the last deploy. Show me that diff.
+6. Capture: `git status` and `git diff` show nothing unexpected. Run
+   `scripts/claude-settings.sh split <profile>` in a sandbox copy (not live) to show
+   where any extra live keys would be routed, and list the ones that would land in
+   the shared base so I can decide if they belong in the profile's owns.json.
+7. Brew: `brew bundle check --file=~/Brewfile` and list anything missing.
+8. Shell: `zsh -n ~/.zshrc ~/.zshrc.local`, and ~/.zshrc sources ~/.zshrc.local.
+9. Git: `git config --get user.email` returns the expected address for this machine,
+   and ~/.gitconfig.local exists if this is the work machine.
+10. Known manual items from "Machine-specific, not in this repo" (aicodemetricsd,
+    Keychain item, docker compose plugin, Claude/codex CLIs): report which are present.
+```
 
 ## Shell (`~/.zshrc`)
 

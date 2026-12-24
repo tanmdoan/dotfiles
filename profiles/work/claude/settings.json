@@ -1,0 +1,138 @@
+{
+  "apiKeyHelper": "/Users/tdoan/.config/pioneerworks/bin/pwag-key",
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://ai-gateway.vercel.sh/claude-code",
+    "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY": "1",
+    "CLAUDE_CODE_ENABLE_MODEL_DISCOVERY": "1"
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "args": [
+              "hook",
+              "claude",
+              "--hook-input",
+              "stdin"
+            ],
+            "command": "/usr/local/bin/aicodemetricsd",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "args": [
+              "hook",
+              "claude",
+              "--hook-input",
+              "stdin"
+            ],
+            "command": "/usr/local/bin/aicodemetricsd",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "*"
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "args": [
+              "hook",
+              "claude",
+              "--hook-input",
+              "stdin"
+            ],
+            "command": "/usr/local/bin/aicodemetricsd",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "args": [
+              "hook",
+              "claude",
+              "--hook-input",
+              "stdin"
+            ],
+            "command": "/usr/local/bin/aicodemetricsd",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "*"
+      },
+      {
+        "hooks": [
+          {
+            "command": "~/.claude/hooks/require-comment-review.sh",
+            "statusMessage": "Checking comment review",
+            "timeout": 15,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash"
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "command": "/usr/local/bin/aicodemetricsd hook claude --hook-input stdin",
+            "timeout": 2,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "args": [
+              "hook",
+              "claude",
+              "--hook-input",
+              "stdin"
+            ],
+            "command": "/usr/local/bin/aicodemetricsd",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "args": [
+              "hook",
+              "claude",
+              "--hook-input",
+              "stdin"
+            ],
+            "command": "/usr/local/bin/aicodemetricsd",
+            "timeout": 10,
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  },
+  "model": "anthropic/claude-sonnet-5.5"
+}

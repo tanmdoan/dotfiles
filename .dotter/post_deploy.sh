@@ -1,8 +1,6 @@
 #!/bin/bash
 
-brew bundle --file=~/Brewfile
-
-set -euo pipefail
+set -uo pipefail
 
 # Keep ~/.agents/skills mirrored to the dotter-managed ~/.claude/skills so the
 # Vercel agent-skill runtime and Claude Code see the same repo-sourced skills.
@@ -31,4 +29,26 @@ if [ -f "$ZSHRC" ]; then
   fi
 else
   echo "⚠️  ~/.zshrc not found yet — after your work setup script creates it, re-run 'dotter deploy' to wire in ~/.zshrc.local"
+fi
+
+# Runs last and reports its own status: a failed bundle must not skip the steps
+# above, but it must still fail the deploy instead of passing silently.
+# Right after Homebrew installs, brew is often not on PATH yet.
+if ! command -v brew >/dev/null 2>&1; then
+  for prefix in ${BREW_PREFIXES:-/opt/homebrew /usr/local}; do
+    if [ -x "$prefix/bin/brew" ]; then
+      eval "$("$prefix/bin/brew" shellenv)"
+      break
+    fi
+  done
+fi
+
+if ! command -v brew >/dev/null 2>&1; then
+  echo "post_deploy: brew not found — install Homebrew, then re-run 'dotter deploy'" >&2
+  exit 1
+fi
+
+if ! brew bundle --file="$HOME/Brewfile"; then
+  echo "post_deploy: 'brew bundle' failed — fix the error above and re-run 'dotter deploy'" >&2
+  exit 1
 fi

@@ -22,15 +22,20 @@ fi
 merge_json_back() {
   local source="$REPO/$1" target="$2"
   [ -f "$target" ] && [ ! -L "$target" ] || return 0
+  [ "$source" -ef "$target" ] && return 0
 
   if ! command -v jq >/dev/null 2>&1; then
-    echo "pre_deploy: jq is required to merge $target back into $1" >&2
+    echo "pre_deploy: jq is required to merge $target back into $1 (macOS 15+ ships it; otherwise: brew install jq)" >&2
     exit 1
   fi
 
   local merged
   merged="$(mktemp)"
-  jq -s '.[0] * .[1]' "$source" "$target" >"$merged"
+  if ! jq -s '.[0] * .[1]' "$source" "$target" >"$merged"; then
+    rm -f "$merged"
+    echo "pre_deploy: $target is not valid JSON; fix or delete it, then re-run" >&2
+    exit 1
+  fi
   # Write through the existing file to keep its mode (mktemp makes it 0600).
   cat "$merged" >"$source"
   rm "$merged"
@@ -42,14 +47,75 @@ merge_json_back() {
 copy_back() {
   local source="$REPO/$1" target="$2"
   [ -f "$target" ] && [ ! -L "$target" ] || return 0
+  [ "$source" -ef "$target" ] && return 0
 
   cp "$target" "$source"
   rm "$target"
   echo "pre_deploy: copied $target into $1"
 }
 
+# A target that exists as a regular file makes dotter skip it. Files placed by
+# another setup script (e.g. a work ~/.gitconfig) are moved aside so the repo
+# version wins, and nothing is lost.
+backup_one() {
+  local source="$1" target="$2"
+  [ -e "$target" ] && [ ! -L "$target" ] || return 0
+  # A parent directory symlinked into the repo makes the target the repo file itself.
+  [ "$source" -ef "$target" ] && return 0
+
+  if cmp -s "$source" "$target"; then
+    rm "$target"
+    return 0
+  fi
+
+  local backup="$target.pre-dotter.bak"
+  [ -e "$backup" ] && backup="$backup.$(date +%s)"
+  mv "$target" "$backup"
+  echo "pre_deploy: moved existing $target to $backup"
+}
+
+backup_unmanaged() {
+  local source="$REPO/$1" target="${2/#\~/$HOME}" file
+  if [ -d "$source" ]; then
+    while IFS= read -r file; do
+      backup_one "$file" "$target/${file#"$source"/}"
+    done < <(find "$source" -type f)
+  else
+    backup_one "$source" "$target"
+  fi
+}
+
+# The repo .gitconfig includes ~/.gitconfig.local last for machine-specific
+# values (work email). Carry an existing standalone .gitconfig over to it so
+# those values keep applying.
+if [ -f ~/.gitconfig ] && [ ! -L ~/.gitconfig ] && [ ! -e ~/.gitconfig.local ] \
+  && ! cmp -s "$REPO/.gitconfig" ~/.gitconfig; then
+  cp ~/.gitconfig ~/.gitconfig.local
+  echo "pre_deploy: copied existing ~/.gitconfig to ~/.gitconfig.local"
+fi
+
 merge_json_back .claude/settings.json ~/.claude/settings.json
 merge_json_back .claude/keybindings.json ~/.claude/keybindings.json
 copy_back zed/settings.json ~/.config/zed/settings.json
 copy_back zed/keymap.json ~/.config/zed/keymap.json
 copy_back nvim/lazy-lock.json ~/.config/nvim/lazy-lock.json
+copy_back karabiner.json ~/.config/karabiner/karabiner.json
+
+# Accepts both `"src" = "~/target"` and inline tables with `target` in any position.
+MAPPINGS="$(awk -F'"' '
+  /^"[^"]+" *= */ {
+    if (match($0, /target *= *"[^"]+"/)) {
+      t = substr($0, RSTART, RLENGTH)
+      sub(/^target *= *"/, "", t)
+      sub(/"$/, "", t)
+      print $2 "\t" t
+    } else {
+      print $2 "\t" $4
+    }
+  }
+' "$REPO/.dotter/global.toml")"
+
+while IFS=$'\t' read -r source target; do
+  [ -n "$source" ] || continue
+  backup_unmanaged "$source" "$target"
+done <<<"$MAPPINGS"

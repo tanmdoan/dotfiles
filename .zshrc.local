@@ -62,12 +62,7 @@ command -v rbenv >/dev/null 2>&1 && eval "$(rbenv init - zsh)"
 #node
 eval "$(fnm env --use-on-cd --shell zsh)"
 
-# bun completions
-[ -s "/Users/tdoan/.bun/_bun" ] && source "/Users/tdoan/.bun/_bun"
-
-# bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
+# user-local binaries (e.g. the Claude CLI)
 export PATH="$HOME/.local/bin:$PATH"
 
 # mise (provides go and other project-pinned toolchains)

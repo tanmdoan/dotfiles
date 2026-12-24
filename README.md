@@ -20,11 +20,33 @@ dotter deploy -v
 That's it — you do **not** need a separate `brew install` step. `dotter deploy`
 symlinks every config and runs the hooks automatically:
 
-- **pre_deploy** — removes app-rewritten files (Claude / Zed settings) so the
-  symlinks win on redeploy.
-- **post_deploy** — runs `brew bundle` (installs everything in `Brewfile`),
-  mirrors skills into `~/.agents`, and wires
-  `~/.zshrc.local` into `~/.zshrc` once that file exists.
+- **pre_deploy** — copies app-rewritten files (Claude / Zed settings, nvim
+  lockfile) back into the repo and removes them so the symlinks win on redeploy.
+  Any other pre-existing file at a managed path (e.g. a work-script `~/.gitconfig`)
+  is moved to `<file>.pre-dotter.bak`; an existing standalone `~/.gitconfig` is
+  first copied to `~/.gitconfig.local`, which the repo `.gitconfig` includes last,
+  so machine-specific values (work email) keep applying.
+- **post_deploy** — mirrors skills into `~/.agents`, wires `~/.zshrc.local` into
+  `~/.zshrc` once that file exists, then runs `brew bundle` (installs everything
+  in `Brewfile`). A failed `brew bundle` fails the deploy.
+
+`pre_deploy` needs `jq` to merge JSON (macOS 15+ ships it).
+
+## Machine-specific, not in this repo
+
+- The Claude CLI (installs to `~/.local/bin`) and the `codex` CLI, which the
+  enabled `codex@openai-codex` plugin needs. Neither is installed by this repo.
+
+- `/usr/local/bin/aicodemetricsd` (work tool): the Claude hooks in
+  `.claude/settings.json` call it and report an error per hook until it exists.
+- Keychain item `pioneerworks-ai-gateway`: read by `apiKeyHelper` to authenticate Claude.
+- `docker compose` (used by the `docker-compose` alias) needs the plugin dir
+  from `brew info docker-compose` added to `~/.docker/config.json`.
+
+## Testing a deploy
+
+`scripts/test-deploy.sh` runs the whole flow against a throwaway `HOME` and a
+copy of the repo, with `brew` stubbed, and checks the result. Run it before pushing.
 
 ## Shell (`~/.zshrc`)
 

@@ -41,13 +41,13 @@ Everything outside `profiles/` is shared. `profiles/<name>/` holds what only tha
 machine gets, and `.dotter/global.toml` maps it under `[work.files]` /
 `[personal.files]`:
 
-- `profiles/work/skills/` — work-only Claude skills (Linear, Jira).
-- `profiles/work/9to5rc`, `profiles/work/gitconfig.profile` — work shell and git config.
+- `profiles/work/skills/` — work-only Claude skills (Linear).
+- `profiles/work/9to5rc` — work shell config.
 - `claude/CLAUDE.md` and the two `AGENTS.md` files are templates: the handoffs
   section renders only for the work profile. They deploy as copies, so edit the
   repo file, not `~/.claude/CLAUDE.md`.
-- Work and personal both keep machine-specific git values in the untracked
-  `~/.gitconfig.local`.
+- Machine-specific git values (e.g. the work email) live in the untracked
+  `~/.gitconfig.local` on every machine.
 
 **Claude settings** are generated, not symlinked: `claude/settings.base.json`
 (shared) deep-merged with `profiles/<name>/claude/settings.json` (overlay).
@@ -98,7 +98,7 @@ repo or my home directory; report results as a pass/fail list.
    repo file); template targets (CLAUDE.md, the two AGENTS.md) are regular files.
    List anything dangling or still a plain file at a managed path.
 4. Isolation: on `personal`, nothing work-only is deployed (no ~/.9to5rc, no
-   ~/.gitconfig.profile, no pr-it or update-pr-* skills, and no `homebase`,
+   pr-it or update-pr-* skills, and no `homebase`,
    `aicodemetricsd`, `apiKeyHelper` or `ai-gateway` in ~/.claude/settings.json or
    ~/.claude/CLAUDE.md). On `work`, those are all present.
 5. Claude settings: ~/.claude/settings.json is a regular file equal to

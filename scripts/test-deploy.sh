@@ -155,11 +155,9 @@ test_profile() {
     check "work handoffs line rendered into CLAUDE.md" grep -q homebase "$FAKE_HOME/.claude/CLAUDE.md"
     check "work handoffs line rendered into AGENTS.md" grep -q homebase "$FAKE_HOME/.codex/AGENTS.md" "$FAKE_HOME/.agents/AGENTS.md"
     check "work shell config deployed" test -e "$FAKE_HOME/.9to5rc"
-    check "work gitconfig profile deployed" test -e "$FAKE_HOME/.gitconfig.profile"
   else
     check "no work skill on personal" test ! -e "$FAKE_HOME/.claude/skills/pr-it"
     check "no work shell config on personal" test ! -e "$FAKE_HOME/.9to5rc"
-    check "no work gitconfig profile on personal" test ! -e "$FAKE_HOME/.gitconfig.profile"
     # find -L: BSD grep -R does not follow file symlinks, which would make this vacuous.
     check "no work-only text anywhere in the personal home" bash -c \
       "[ -z \"\$(find -L '$FAKE_HOME' -type f ! -name '*.pre-dotter.bak*' ! -name .gitconfig.local -print0 | xargs -0 /usr/bin/grep -IlE '$LEAK_PATTERN')\" ]"

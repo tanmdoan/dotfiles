@@ -40,11 +40,9 @@ work = true
 
 [work.files]
 "profiles/work/9to5rc" = "~/.9to5rc"
-"profiles/work/gitconfig.profile" = "~/.gitconfig.profile"
 "profiles/work/skills/pr-it" = { target = "~/.claude/skills/pr-it", type = "symbolic" }
 "profiles/work/skills/update-pr-desc" = { target = "~/.claude/skills/update-pr-desc", type = "symbolic" }
 "profiles/work/skills/update-pr-desc-linear" = { target = "~/.claude/skills/update-pr-desc-linear", type = "symbolic" }
-"profiles/work/skills/update-pr-description" = { target = "~/.claude/skills/update-pr-description", type = "symbolic" }
 
 [personal]
 depends = ["base"]

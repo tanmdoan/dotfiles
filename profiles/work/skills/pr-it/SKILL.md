@@ -74,5 +74,4 @@ If omitted, auto-detect per step 3.
   proceed without re-confirming each one, but report what was done.
 - Keep the PR body concise and reviewer-first; lead with the problem only when it
   aids understanding.
-- This is the **Linear** ship flow, and the standard one for this repo. It replaces
-  the retired Jira-based `create-pr` skill.
+- This is the **Linear** ship flow, and the standard one for this repo.

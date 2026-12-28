@@ -19,6 +19,7 @@ prefix("n", "client.tab.next")
 prefix("t>h", "client.tab.previous")
 prefix("t>l", "client.tab.next")
 prefix(",", "client.tab.rename")
+prefix("w", "client.tab.move_to_new_window")
 prefix("shift+4", "session.rename")
 prefix("`", "client.tab.goto", { index = 1 })
 for i = 1, 9 do
@@ -36,9 +37,47 @@ prefix("ctrl+z", previousTab)
 prefix("shift+\\", "pane.split", { direction = "right" })
 prefix("-", "pane.split", { direction = "down" })
 prefix("x", "pane.close")
+prefix("shift+1", "pane.move_to_new_tab")
+prefix("f", "pane.float")
+prefix("shift+f", "pane.new_floating")
+prefix("m", "pane.minimize_floating")
+prefix("shift+m", "pane.minimize_all_floating")
 prefix("z", "pane.zoom")
 prefix("up", "pane.zoom")
 prefix("down", "pane.zoom")
+
+local function focusedPair(node, focused)
+  local split = node and node.split
+  if not split then return end
+  local before, after = split.before.block_id, split.after.block_id
+  if before and after and (before == focused or after == focused) then return split end
+  return focusedPair(split.before, focused) or focusedPair(split.after, focused)
+end
+
+rex.action({
+  name = "toggle_split_orientation",
+  title = "Toggle Split Orientation",
+  run = function()
+    local view = assert(rex.session.view({}))
+    for _, window in ipairs(view.windows) do
+      if window.window_id == view.active_window_id then
+        for _, layer in ipairs(window.layers) do
+          local split = focusedPair(layer.layout, window.focused_block_id)
+          if split then
+            assert(rex.session.move_block({
+              block_id = split.after.block_id,
+              anchor_block_id = split.before.block_id,
+              direction = split.direction == "horizontal" and "vertical" or "horizontal",
+              ratio = split.ratio,
+            }))
+            return
+          end
+        end
+      end
+    end
+  end,
+})
+prefix("space", "toggle_split_orientation")
 
 local function inVim()
   local process = rex.block.call("com.superlogical.terminal", "process", {})

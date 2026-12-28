@@ -1,0 +1,94 @@
+local function prefix(key, action, args)
+  rex.bind("ctrl+a>" .. key, action, args)
+end
+
+prefix("a", "pane.send_key", { key = "ctrl+a" })
+prefix("ctrl+l", "pane.send_key", { key = "ctrl+l" })
+prefix("r", "client.config.reload")
+prefix("shift+/", "client.key_hints.show")
+prefix("s", "session.switch")
+local rexessions = loadfile(os.getenv("HOME") .. "/.local/share/rexessions/init.lua")
+if rexessions then
+  rexessions().setup({ key = "ctrl+a>o" })
+else
+  prefix("o", "session.switch")
+end
+prefix("p", "client.palette.toggle")
+prefix("c", "client.tab.new")
+prefix("n", "client.tab.next")
+prefix("t>h", "client.tab.previous")
+prefix("t>l", "client.tab.next")
+prefix(",", "client.tab.rename")
+prefix("shift+4", "session.rename")
+prefix("`", "client.tab.goto", { index = 1 })
+for i = 1, 9 do
+  prefix(tostring(i), "client.tab.goto", { index = i })
+end
+
+local function previousTab()
+  local view = assert(rex.session.view({}))
+  assert(rex.call("focus_history.reverse", { session_id = view.session_id, not_window_id = view.active_window_id }))
+  return true
+end
+
+prefix("ctrl+a", previousTab)
+prefix("ctrl+z", previousTab)
+prefix("shift+\\", "pane.split", { direction = "right" })
+prefix("-", "pane.split", { direction = "down" })
+prefix("x", "pane.close")
+prefix("z", "pane.zoom")
+prefix("up", "pane.zoom")
+prefix("down", "pane.zoom")
+
+local function inVim()
+  local process = rex.block.call("com.superlogical.terminal", "process", {})
+  local name = process and process.foreground and process.foreground.name or ""
+  name = name:lower():gsub("diff$", "")
+  return name:match("^g?n?vim?x?$") or name:match("^g?view$")
+end
+
+for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
+  prefix(key, "pane.focus", { direction = direction })
+  prefix("shift+" .. key, "pane.resize", { direction = direction, amount = 10 })
+  rex.bind("ctrl+" .. key, function()
+    if inVim() then return false end
+    assert(rex.session.focus_direction({ direction = direction, wrap = true }))
+    return true
+  end)
+end
+
+rex.bind("ctrl+\\", function()
+  if inVim() then return false end
+  local view = assert(rex.session.view({}))
+  assert(rex.call("focus_history.reverse", { session_id = view.session_id, window_id = view.active_window_id }))
+  return true
+end)
+
+prefix("[", "pane.copy_mode.enter")
+prefix("]", "pane.paste")
+prefix("ctrl+c", "pane.copy")
+prefix("ctrl+v", "pane.paste")
+rex.action({
+  name = "search_backwards",
+  title = "Search Scrollback Backwards",
+  run = function()
+    rex.client.queue("pane.copy_mode.enter")
+    rex.client.queue("pane.copy_mode.search", { direction = "backward" })
+  end,
+})
+prefix("e", "search_backwards")
+
+-- These are persistent Mac client preferences, not server-side rex.set options.
+rex.action({
+  name = "dotfiles_appearance",
+  title = "Apply Dotfiles Appearance",
+  run = function()
+    rex.client.queue("client.setting.interface.toolbar.layout", { value = "left" })
+    rex.client.queue("client.setting.terminal.typography.font", { value = "Hack Nerd Font Mono" })
+    rex.client.queue("client.setting.terminal.typography.size", { value = 12 })
+    rex.client.queue("client.setting.terminal.cursor.style", { value = "block" })
+    rex.client.queue("client.setting.terminal.cursor.blink", { value = "normal" })
+    rex.client.queue("client.setting.terminal.keyboard.option", { value = "sends_alt" })
+  end,
+})
+prefix("shift+a", "dotfiles_appearance")

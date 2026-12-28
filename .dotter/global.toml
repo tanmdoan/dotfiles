@@ -24,6 +24,7 @@ depends = []
 "zed/keymap.json" = "~/.config/zed/keymap.json"
 "starship.toml" = "~/.config/starship.toml"
 "ghostty/config" = "~/.config/ghostty/config"
+"rex/init.lua" = "~/.config/rex/init.lua"
 "skills/shared/efficient-fable" = { target = "~/.claude/skills/efficient-fable", type = "symbolic" }
 "skills/shared/find-skills" = { target = "~/.claude/skills/find-skills", type = "symbolic" }
 "skills/shared/karen-repo-reviewer" = { target = "~/.claude/skills/karen-repo-reviewer", type = "symbolic" }

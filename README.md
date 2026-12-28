@@ -79,6 +79,62 @@ directory is absent.
 - `docker compose` (used by the `docker-compose` alias) needs the plugin dir
   from `brew info docker-compose` added to `~/.docker/config.json`.
 
+## Rex on macOS
+
+[Download Rex](https://www.superlogical.com/rex/download) separately and drag it to
+`/Applications`. Dotter links `rex/init.lua` to `~/.config/rex/init.lua` for both
+profiles. Run zsh directly in Rex, not inside tmux: Rex owns the splits and tabs.
+It puts `rex` on PATH inside its terminals. To use it from other terminals too:
+
+```sh
+mkdir -p ~/.local/bin
+ln -s '/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex' ~/.local/bin/rex
+```
+
+Press **Ctrl-A**, release, then **Shift-A** once to apply vertical tabs, Hack Nerd
+Font Mono 12, a blinking block cursor and Option as Alt. These preferences live in
+Rex.app. After editing the Lua file, run `rex config check && rex config reload`.
+
+| After Ctrl-A | Action |
+| --- | --- |
+| `c`, `n`, `1`–`9`, backtick | New, next, numbered or first tab |
+| `t h` / `t l` | Previous / next tab |
+| `Ctrl-A` / `Ctrl-Z` | Toggle the last two tabs in this session |
+| `,` / `$` | Rename tab / rename session |
+| `\|` / `-` | Split right / down |
+| `h j k l` / `H J K L` | Focus / resize by 10% of the split, not 10 cells |
+| `z`, Up, Down | Toggle zoom |
+| `[` / `e` | Vi copy mode / backward search (type `Error` manually) |
+| `Ctrl-C` / `Ctrl-V` | Copy the selection / paste from the Mac clipboard |
+| `p` | Native command palette |
+| `o` | Rexessions fuzzy session picker with previews |
+| `s` | Built-in session switcher |
+| `r`, `?` | Reload config, shortcut hints |
+| `a` / `Ctrl-L` | Send Ctrl-A / Ctrl-L to the shell |
+
+Without the prefix, Ctrl-H/J/K/L move between panes and Ctrl-\\ goes back to
+the last pane in the tab. Vim and Neovim receive these keys directly. In copy
+mode use `v` to select, **Ctrl-V** for a rectangle (`V` selects lines), and `y`
+to copy. Rex manages scrollback by size (about 64 MiB) and uses its own tab UI
+instead of the tmux status bar. Warp and tmux remain available independently.
+
+### Optional session picker
+
+Install [Rexessions](https://github.com/omerxx/rexessions) separately on each Mac
+(`fzf` and `jq` are in the Brewfile). Without it, Ctrl-A then `o` opens the built-in
+switcher, just like Ctrl-A then `s`.
+
+```sh
+git clone https://github.com/omerxx/rexessions.git ~/.local/share/rexessions
+git -C ~/.local/share/rexessions checkout --detach 204500b4af38b8087c0c66fd1a519c90cbd9a4a8
+rex config check && rex config reload
+```
+
+Rexessions lists local sessions only. Type to filter, Ctrl-P/N to move, Ctrl-/ to
+toggle the preview, Ctrl-U/D to scroll it, Escape to cancel, Enter to switch.
+Switching with Enter requires **Remote Control** in Rex Settings, which permits
+other CLI-driven app actions too. The built-in switcher doesn't need it.
+
 ## Testing a deploy
 
 `scripts/test-deploy.sh` runs the whole flow for each profile against a throwaway `HOME` and a

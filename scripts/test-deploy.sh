@@ -15,7 +15,12 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SANDBOX="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-test.XXXXXX")"
 STUBS="$SANDBOX/stubs"
 STUB_LOG="$SANDBOX/stub-calls.log"
-PROFILES=(work personal)
+# profiles/work is gitignored, so a clone without it (e.g. a personal machine) tests
+# only the profiles whose directory is present.
+PROFILES=()
+for p in work personal; do
+  [ -d "$REPO/profiles/$p" ] && PROFILES+=("$p")
+done
 
 if [ "$SANDBOX" = "$REAL_HOME" ] || [ -z "$SANDBOX" ]; then
   echo "refusing to run: sandbox resolves to the real home" >&2
@@ -168,7 +173,7 @@ test_profile() {
   local live="$FAKE_HOME/.claude/settings.json"
   local base="$WORK/claude/settings.base.json"
   local overlay="$WORK/profiles/$PROFILE/claude/settings.json"
-  if [ "$PROFILE" = personal ]; then
+  if [ "$PROFILE" = personal ] && [ -f "$WORK/profiles/work/claude/settings.json" ]; then
     # A home that previously ran the work profile still holds work keys.
     jq -s '.[0] * .[1]' "$base" "$WORK/profiles/work/claude/settings.json" >"$live.seed"
     mv "$live.seed" "$live"
@@ -179,7 +184,9 @@ test_profile() {
   run_dotter >"$SANDBOX/$PROFILE/route.log" 2>&1
   check "edit to a shared key landed in the base" jq -e '.theme == "sandbox-theme" and .newSharedKey == true' "$base"
   check "the new shared key was reported" grep -qF newSharedKey "$SANDBOX/$PROFILE/route.log"
-  check "the base never holds work-owned keys" jq -e '(has("apiKeyHelper") or has("hooks") or has("model") or (.env | has("ANTHROPIC_BASE_URL"))) | not' "$base"
+  if [ -d "$WORK/profiles/work" ]; then
+    check "the base never holds work-owned keys" jq -e '(has("apiKeyHelper") or has("hooks") or has("model") or (.env | has("ANTHROPIC_BASE_URL"))) | not' "$base"
+  fi
   if [ "$PROFILE" = work ]; then
     check "edit to an overlay-owned key landed in the overlay" jq -e '.model == "sandbox-model"' "$overlay"
     check "overlay keeps its gateway settings" jq -e '.apiKeyHelper and .hooks' "$overlay"
@@ -262,10 +269,10 @@ done
 
 echo
 echo "== 8. profile selection errors =="
-WORK="$SANDBOX/work/repo"
-FAKE_HOME="$SANDBOX/work/home"
+WORK="$SANDBOX/${PROFILES[0]}/repo"
+FAKE_HOME="$SANDBOX/${PROFILES[0]}/home"
 printf 'packages = ["work", "personal"]\n' >"$WORK/.dotter/local.toml"
-check "two profiles selected is rejected" bash -c "! REPO='$WORK' '$WORK/scripts/active-profile.sh'"
+[ "${#PROFILES[@]}" -gt 1 ] && check "two profiles selected is rejected" bash -c "! REPO='$WORK' '$WORK/scripts/active-profile.sh'"
 printf 'packages = ["base"]\n' >"$WORK/.dotter/local.toml"
 check "no profile selected is rejected" bash -c "! REPO='$WORK' '$WORK/scripts/active-profile.sh'"
 rm "$WORK/.dotter/local.toml"

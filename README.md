@@ -61,8 +61,12 @@ add its path to `owns.json` and move it into the overlay.
 To add a profile, create `profiles/<name>/claude/{owns.json,settings.json}` and a
 `[<name>]` section in `global.toml`, and add it to `PROFILES` in `scripts/test-deploy.sh`.
 
-This repo is public, so keep secrets and anything you would not publish out of the
-profile directories.
+`profiles/work/` is gitignored, so work-only config never reaches this public repo.
+Back it up separately, for example by running `git init` inside it and pushing to a
+private repo. On a new work machine, clone that backup to `profiles/work/` before the
+first deploy; without it, `scripts/active-profile.sh` reports that no profile was found.
+A personal machine does not need it, and `scripts/test-deploy.sh` skips profiles whose
+directory is absent.
 
 ## Machine-specific, not in this repo
 

@@ -1,8 +1,0 @@
-[
-  ["apiKeyHelper"],
-  ["hooks"],
-  ["model"],
-  ["env", "ANTHROPIC_BASE_URL"],
-  ["env", "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY"],
-  ["env", "CLAUDE_CODE_ENABLE_MODEL_DISCOVERY"]
-]

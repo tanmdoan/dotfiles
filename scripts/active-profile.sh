@@ -20,6 +20,9 @@ done
 
 if [ "${#found[@]}" -ne 1 ]; then
   echo "$LOCAL must select exactly one profile from profiles/ (found: ${found[*]:-none})" >&2
+  if [ "${#found[@]}" -eq 0 ]; then
+    echo "profiles/work is gitignored: on a new work machine, restore it from your private backup first" >&2
+  fi
   exit 1
 fi
 

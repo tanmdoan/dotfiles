@@ -4,3 +4,6 @@
 !.dotter/pre_deploy.sh
 
 .DS_Store
+
+# Work-only config stays out of the public repo.
+profiles/work/

@@ -30,8 +30,8 @@
     done
   }
 
-# autoujump
-  [ -f /opt/homebrew/etc/profile.d/autojump.sh ] && . /opt/homebrew/etc/profile.d/autojump.sh
+# Keep autojump's j shortcut.
+command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init zsh --cmd j)"
 
 # aliases
 [[ -f ~/.aliasrc ]] && source ~/.aliasrc
@@ -75,3 +75,5 @@ command -v mise >/dev/null 2>&1 && eval "$(mise activate zsh)"
 if [[ -n "$TMUX" || "$TERM_PROGRAM" != "WarpTerminal" ]]; then
   command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
 fi
+
+command -v atuin >/dev/null 2>&1 && eval "$(atuin init zsh)"

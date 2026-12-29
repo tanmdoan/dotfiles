@@ -1,7 +1,7 @@
 tap "github/gh"
 tap 'neovim/neovim'
 
-brew "autojump"
+brew "atuin"
 brew "bat"
 brew "brew-cask-completion"
 brew "docker"
@@ -26,6 +26,7 @@ brew "postgresql@15"
 brew "rbenv"
 brew "starship"
 brew "tmux"
+brew "zoxide"
 
 cask_args appdir: "/Applications"
 cask "karabiner-elements"

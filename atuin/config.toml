@@ -1,0 +1,13 @@
+auto_sync = false
+update_check = false
+bind_ctrl_r = true
+bind_up_arrow = false
+search_mode = "fuzzy"
+filter_mode = "global"
+style = "compact"
+inline_height = 15
+invert = false
+enter_accept = false
+
+[sync]
+mode = "off"

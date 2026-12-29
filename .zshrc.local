@@ -2,6 +2,15 @@
   HYPHEN_INSENSITIVE=true
   COMPLETION_WAITING_DOTS=true
 
+_brew_share="${HOMEBREW_PREFIX:-/opt/homebrew}/share"
+if [[ -o interactive && -r "$_brew_share/zsh-autocomplete/zsh-autocomplete.plugin.zsh" ]]; then
+  # Keep Atuin and the shell's history keys instead of Autocomplete's history menu.
+  zstyle ':autocomplete:key-bindings' enabled no
+  source "$_brew_share/zsh-autocomplete/zsh-autocomplete.plugin.zsh"
+  zle -A .up-line-or-search up-line-or-search
+  bindkey '^I' menu-select
+fi
+
   function move-last-download {
     local download_dir="${HOME}/Downloads/"
     local last_download="$(ls -t ${download_dir} | head -1)"
@@ -76,4 +85,13 @@ if [[ -n "$TMUX" || "$TERM_PROGRAM" != "WarpTerminal" ]]; then
   command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"
 fi
 
+if [[ -o interactive && -r "$_brew_share/zsh-autosuggestions/zsh-autosuggestions.zsh" ]]; then
+  source "$_brew_share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+fi
+
 command -v atuin >/dev/null 2>&1 && eval "$(atuin init zsh)"
+
+if [[ -o interactive && -r "$_brew_share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh" ]]; then
+  source "$_brew_share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh"
+fi
+unset _brew_share

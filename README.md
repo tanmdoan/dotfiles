@@ -31,8 +31,10 @@ symlinks every config and runs the hooks automatically:
   so machine-specific values (work email) keep applying.
 - **post_deploy** — mirrors skills into `~/.agents`, wires `~/.zshrc.local` into
   `~/.zshrc` once that file exists, runs `brew bundle` (installs everything
-  in `Brewfile`), and moves any `~/.local/bin` or `~/.bun/bin` executables
-  shadowed by Homebrew aside to `~/.local/state/dotfiles/shadowed-bins/`. A failed `brew bundle` fails the deploy.
+  in `Brewfile`), moves any `~/.local/bin` or `~/.bun/bin` executables
+  shadowed by Homebrew aside to `~/.local/state/dotfiles/shadowed-bins/`, and
+  runs `mise install` (installs global runtimes from `mise/config.toml`). A
+  failed `brew bundle` or `mise install` fails the deploy.
 
 `pre_deploy` needs `jq` to merge JSON (macOS 15+ ships it).
 

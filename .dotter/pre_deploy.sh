@@ -104,6 +104,7 @@ merge_json_back .gemini/antigravity-cli/settings.json ~/.gemini/antigravity-cli/
 copy_back zed/settings.json ~/.config/zed/settings.json
 copy_back zed/keymap.json ~/.config/zed/keymap.json
 copy_back nvim/lazy-lock.json ~/.config/nvim/lazy-lock.json
+copy_back mise/config.toml ~/.config/mise/config.toml
 copy_back karabiner.json ~/.config/karabiner/karabiner.json
 
 # Templates are rendered into regular files that dotter tracks itself, so a

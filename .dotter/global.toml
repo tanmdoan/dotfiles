@@ -21,6 +21,7 @@ depends = []
 ".zshrc.local" = "~/.zshrc.local"
 "Brewfile" = "~/Brewfile"
 "atuin/config.toml" = "~/.atuin/config.toml"
+"mise/config.toml" = "~/.config/mise/config.toml"
 "karabiner.json" = "~/.config/karabiner/karabiner.json"
 "nvim" = "~/.config/nvim"
 "zed/settings.json" = "~/.config/zed/settings.json"

@@ -55,6 +55,14 @@ exit 0
 EOF
 chmod +x "$STUBS/brew"
 
+cat >"$STUBS/mise" <<EOF
+#!/bin/bash
+echo "mise \$*" >>"$STUB_LOG"
+[ -e "$SANDBOX/mise-fails" ] && exit 1
+exit 0
+EOF
+chmod +x "$STUBS/mise"
+
 # Only dotter and jq are exposed from the real machine, so nothing else
 # (notably the real brew) can be reached from inside the sandbox.
 TOOLS="$SANDBOX/tools"
@@ -157,6 +165,7 @@ test_profile() {
   check "~/.agents/skills -> ~/.claude/skills" bash -c "[ \"\$(readlink '$FAKE_HOME/.agents/skills')\" = '$FAKE_HOME/.claude/skills' ]"
   check "~/.zshrc sources ~/.zshrc.local" grep -qF '.zshrc.local' "$FAKE_HOME/.zshrc"
   check "brew bundle ran (stubbed) against the sandbox Brewfile" grep -qF "brew bundle --file=$FAKE_HOME/Brewfile" "$STUB_LOG"
+  check "mise install ran (stubbed)" grep -qF "mise install --yes" "$STUB_LOG"
   check "Brewfile is valid Ruby" ruby -c "$WORK/Brewfile"
   check "work .gitconfig carried into ~/.gitconfig.local" grep -q work@example.com "$FAKE_HOME/.gitconfig.local"
   check "work .gitconfig backed up" bash -c "grep -q work@example.com '$FAKE_HOME'/.gitconfig.pre-dotter.bak*"

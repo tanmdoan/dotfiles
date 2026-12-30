@@ -61,3 +61,10 @@ if ! brew bundle --file="$HOME/Brewfile"; then
 fi
 
 "$REPO/scripts/cleanup-shadowed-bins.sh" || exit 1
+
+if command -v mise >/dev/null 2>&1; then
+  if ! (cd "$HOME" && mise install --yes); then
+    echo "post_deploy: 'mise install' failed — fix the error above and re-run 'dotter deploy'" >&2
+    exit 1
+  fi
+fi

@@ -100,6 +100,7 @@ fi
 
 "$REPO/scripts/claude-settings.sh" split "$PROFILE"
 merge_json_back .claude/keybindings.json ~/.claude/keybindings.json
+merge_json_back .gemini/antigravity-cli/settings.json ~/.gemini/antigravity-cli/settings.json
 copy_back zed/settings.json ~/.config/zed/settings.json
 copy_back zed/keymap.json ~/.config/zed/keymap.json
 copy_back nvim/lazy-lock.json ~/.config/nvim/lazy-lock.json

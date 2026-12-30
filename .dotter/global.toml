@@ -12,6 +12,8 @@ depends = []
 ".claude/keybindings.json" = "~/.claude/keybindings.json"
 ".claude/statusline.sh" = "~/.claude/statusline.sh"
 ".codex/AGENTS.md" = { target = "~/.codex/AGENTS.md", type = "template" }
+".gemini/GEMINI.md" = { target = "~/.gemini/GEMINI.md", type = "template" }
+".gemini/antigravity-cli/settings.json" = "~/.gemini/antigravity-cli/settings.json"
 ".gitconfig" = "~/.gitconfig"
 ".node-version" = "~/.node-version"
 ".nvmrc" = "~/.nvmrc"

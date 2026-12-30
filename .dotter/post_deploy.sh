@@ -59,3 +59,5 @@ if ! brew bundle --file="$HOME/Brewfile"; then
   echo "post_deploy: 'brew bundle' failed — fix the error above and re-run 'dotter deploy'" >&2
   exit 1
 fi
+
+"$REPO/scripts/cleanup-shadowed-bins.sh" || exit 1

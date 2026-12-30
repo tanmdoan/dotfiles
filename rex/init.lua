@@ -2,6 +2,39 @@ local function prefix(key, action, args)
   rex.bind("ctrl+a>" .. key, action, args)
 end
 
+local lastChange = {}
+
+local function remember(run)
+  return function(ctx)
+    if run() ~= false and ctx.client_id then
+      lastChange[ctx.client_id] = run
+    end
+  end
+end
+
+local function repeatable(key, name, title, action, args)
+  rex.action({
+    name = name,
+    title = title,
+    category = "Repeatable Changes",
+    repeats = action == "pane.resize",
+    run = remember(function()
+      rex.client.queue(action, args)
+    end),
+  })
+  prefix(key, name)
+end
+
+rex.action({
+  name = "repeat_last_change",
+  title = "Repeat Last Change",
+  run = function(ctx)
+    local run = lastChange[ctx.client_id]
+    if run then run() end
+  end,
+})
+rex.bind("ctrl+.", "repeat_last_change")
+
 prefix("a", "pane.send_key", { key = "ctrl+a" })
 prefix("ctrl+l", "pane.send_key", { key = "ctrl+l" })
 prefix("r", "client.config.reload")
@@ -14,13 +47,14 @@ else
   prefix("o", "session.switch")
 end
 prefix("p", "client.palette.toggle")
-prefix("c", "client.tab.new")
+repeatable("c", "new_tab", "New Tab", "client.tab.new")
 prefix("n", "client.tab.next")
 prefix("t>h", "client.tab.previous")
 prefix("t>j", "client.tab.next")
 prefix("t>k", "client.tab.previous")
 prefix("t>l", "client.tab.next")
 prefix(",", "client.tab.rename")
+prefix("shift+,", "pane.rename")
 prefix("w", "client.tab.move_to_new_window")
 prefix("shift+4", "session.rename")
 prefix("`", "client.tab.goto", { index = 1 })
@@ -36,12 +70,12 @@ end
 
 prefix("ctrl+a", previousTab)
 prefix("ctrl+z", previousTab)
-prefix("shift+\\", "pane.split", { direction = "right" })
-prefix("-", "pane.split", { direction = "down" })
+repeatable("shift+\\", "split_right", "Split Right", "pane.split", { direction = "right" })
+repeatable("-", "split_down", "Split Down", "pane.split", { direction = "down" })
 prefix("x", "pane.close")
 prefix("shift+1", "pane.move_to_new_tab")
 prefix("f", "pane.float")
-prefix("shift+f", "pane.new_floating")
+repeatable("shift+f", "new_floating_pane", "New Floating Pane", "pane.new_floating")
 prefix("m", "pane.minimize_floating")
 prefix("shift+m", "pane.minimize_all_floating")
 prefix("z", "pane.zoom")
@@ -59,7 +93,7 @@ end
 rex.action({
   name = "toggle_split_orientation",
   title = "Toggle Split Orientation",
-  run = function()
+  run = remember(function()
     local view = assert(rex.session.view({}))
     for _, window in ipairs(view.windows) do
       if window.window_id == view.active_window_id then
@@ -77,7 +111,8 @@ rex.action({
         end
       end
     end
-  end,
+    return false
+  end),
 })
 prefix("space", "toggle_split_orientation")
 
@@ -90,7 +125,10 @@ end
 
 for key, direction in pairs({ h = "left", j = "down", k = "up", l = "right" }) do
   prefix(key, "pane.focus", { direction = direction })
-  prefix("shift+" .. key, "pane.resize", { direction = direction, amount = 10 })
+  repeatable("shift+" .. key, "resize_" .. direction, "Resize " .. direction, "pane.resize", {
+    direction = direction,
+    amount = 10,
+  })
   rex.bind("ctrl+" .. key, function()
     if inVim() then return false end
     assert(rex.session.focus_direction({ direction = direction, wrap = true }))

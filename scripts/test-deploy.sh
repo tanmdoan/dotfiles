@@ -45,6 +45,10 @@ REPO_BEFORE="$(repo_fingerprint)"
 
 cat >"$STUBS/brew" <<EOF
 #!/bin/bash
+if [ "\$1" = "--prefix" ]; then
+  echo "$SANDBOX/brew-prefix"
+  exit 0
+fi
 echo "brew \$*" >>"$STUB_LOG"
 [ -e "$SANDBOX/brew-fails" ] && exit 1
 exit 0
@@ -117,6 +121,16 @@ test_profile() {
   printf '[user]\n\tname = Work Person\n\temail = work@example.com\n' >"$FAKE_HOME/.gitconfig"
   mkdir -p "$FAKE_HOME/.config/nvim"
   printf -- '-- preexisting\n' >"$FAKE_HOME/.config/nvim/init.lua"
+  mkdir -p "$SANDBOX/brew-prefix/bin" "$FAKE_HOME/.local/bin" "$FAKE_HOME/.bun/bin"
+  printf '#!/bin/sh\necho brew-agy\n' >"$SANDBOX/brew-prefix/bin/agy"
+  printf '#!/bin/sh\necho brew-codex\n' >"$SANDBOX/brew-prefix/bin/codex"
+  printf '#!/bin/sh\necho brew-linked\n' >"$SANDBOX/brew-prefix/bin/linked-tool"
+  chmod +x "$SANDBOX/brew-prefix/bin/agy" "$SANDBOX/brew-prefix/bin/codex" "$SANDBOX/brew-prefix/bin/linked-tool"
+  printf '#!/bin/sh\necho manual-agy\n' >"$FAKE_HOME/.local/bin/agy"
+  printf '#!/bin/sh\necho manual-rex\n' >"$FAKE_HOME/.local/bin/rex"
+  printf '#!/bin/sh\necho bun-codex\n' >"$FAKE_HOME/.bun/bin/codex"
+  chmod +x "$FAKE_HOME/.local/bin/agy" "$FAKE_HOME/.local/bin/rex" "$FAKE_HOME/.bun/bin/codex"
+  ln -s "$SANDBOX/brew-prefix/bin/linked-tool" "$FAKE_HOME/.local/bin/linked-tool"
   run_dotter
 
   echo
@@ -148,16 +162,22 @@ test_profile() {
   check "work .gitconfig backed up" bash -c "grep -q work@example.com '$FAKE_HOME'/.gitconfig.pre-dotter.bak*"
   check "pre-existing nvim/init.lua backed up" bash -c "grep -q preexisting '$FAKE_HOME'/.config/nvim/init.lua.pre-dotter.bak*"
   check "pre-existing files did not stop the repo versions deploying" test -L "$FAKE_HOME/.gitconfig" -a -L "$FAKE_HOME/.config/nvim/init.lua"
+  check "shadowed ~/.local/bin/agy moved aside for Homebrew" test ! -e "$FAKE_HOME/.local/bin/agy" -a -x "$FAKE_HOME/.local/state/dotfiles/shadowed-bins/agy"
+  check "shadowed ~/.bun/bin/codex moved aside for Homebrew" test ! -e "$FAKE_HOME/.bun/bin/codex" -a -x "$FAKE_HOME/.local/state/dotfiles/shadowed-bins/codex"
+  check "non-Homebrew ~/.local/bin/rex kept untouched" test -x "$FAKE_HOME/.local/bin/rex"
+  check "symlink pointing to Homebrew binary kept untouched" test -L "$FAKE_HOME/.local/bin/linked-tool"
 
   echo
   echo "== 2b. profile isolation =="
   check "settings.json is a generated regular file" test -f "$FAKE_HOME/.claude/settings.json" -a ! -L "$FAKE_HOME/.claude/settings.json"
   check "shared skill deployed" test -e "$FAKE_HOME/.claude/skills/efficient-fable/SKILL.md"
   check "shared settings deployed" jq -e '.editorMode == "vim"' "$FAKE_HOME/.claude/settings.json"
+  check "gemini CLI settings deployed" jq -e '.editorMode == "vim"' "$FAKE_HOME/.gemini/antigravity-cli/settings.json"
   if [ "$PROFILE" = work ]; then
     check "work skill deployed" test -e "$FAKE_HOME/.claude/skills/pr-it/SKILL.md"
     check "work gateway settings deployed" jq -e '.apiKeyHelper and .hooks and .model and .env.ANTHROPIC_BASE_URL' "$FAKE_HOME/.claude/settings.json"
     check "work handoffs line rendered into CLAUDE.md" grep -q homebase "$FAKE_HOME/.claude/CLAUDE.md"
+    check "work handoffs line rendered into GEMINI.md" grep -q homebase "$FAKE_HOME/.gemini/GEMINI.md"
     check "work handoffs line rendered into AGENTS.md" grep -q homebase "$FAKE_HOME/.codex/AGENTS.md" "$FAKE_HOME/.agents/AGENTS.md"
     check "work shell config deployed" test -e "$FAKE_HOME/.9to5rc"
   else
@@ -228,6 +248,10 @@ test_profile() {
 #!/bin/bash
 if [ "\$1" = shellenv ]; then
   echo 'export PATH="$SANDBOX/prefix/bin:\$PATH"'
+  exit 0
+fi
+if [ "\$1" = "--prefix" ]; then
+  echo "$SANDBOX/prefix"
   exit 0
 fi
 echo "prefix-brew \$*" >>"$STUB_LOG"

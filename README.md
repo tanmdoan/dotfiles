@@ -23,15 +23,16 @@ dotter deploy -v
 That's it — you do **not** need a separate `brew install` step. `dotter deploy`
 symlinks every config and runs the hooks automatically:
 
-- **pre_deploy** — copies app-rewritten files (Claude / Zed settings, nvim
+- **pre_deploy** — copies app-rewritten files (Claude / Gemini / Zed settings, nvim
   lockfile) back into the repo and removes them so the symlinks win on redeploy.
   Any other pre-existing file at a managed path (e.g. a work-script `~/.gitconfig`)
   is moved to `<file>.pre-dotter.bak`; an existing standalone `~/.gitconfig` is
   first copied to `~/.gitconfig.local`, which the repo `.gitconfig` includes last,
   so machine-specific values (work email) keep applying.
 - **post_deploy** — mirrors skills into `~/.agents`, wires `~/.zshrc.local` into
-  `~/.zshrc` once that file exists, then runs `brew bundle` (installs everything
-  in `Brewfile`). A failed `brew bundle` fails the deploy.
+  `~/.zshrc` once that file exists, runs `brew bundle` (installs everything
+  in `Brewfile`), and moves any `~/.local/bin` or `~/.bun/bin` executables
+  shadowed by Homebrew aside to `~/.local/state/dotfiles/shadowed-bins/`. A failed `brew bundle` fails the deploy.
 
 `pre_deploy` needs `jq` to merge JSON (macOS 15+ ships it).
 
@@ -43,7 +44,7 @@ machine gets, and `.dotter/global.toml` maps it under `[work.files]` /
 
 - `profiles/work/skills/` — work-only Claude skills (Linear).
 - `profiles/work/9to5rc` — work shell config.
-- `claude/CLAUDE.md` and the two `AGENTS.md` files are templates: the handoffs
+- `claude/CLAUDE.md`, `.gemini/GEMINI.md`, and the two `AGENTS.md` files are templates: the handoffs
   section renders only for the work profile. They deploy as copies, so edit the
   repo file, not `~/.claude/CLAUDE.md`.
 - Machine-specific git values (e.g. the work email) live in the untracked
@@ -69,9 +70,6 @@ A personal machine does not need it, and `scripts/test-deploy.sh` skips profiles
 directory is absent.
 
 ## Machine-specific, not in this repo
-
-- The Claude CLI (installs to `~/.local/bin`) and the `codex` CLI, which the
-  enabled `codex@openai-codex` plugin needs. Neither is installed by this repo.
 
 - `/usr/local/bin/aicodemetricsd` (work tool): the Claude hooks in
   `.claude/settings.json` call it and report an error per hook until it exists.
@@ -155,7 +153,7 @@ repo or my home directory; report results as a pass/fail list.
 2. Run `scripts/test-deploy.sh`. It is sandboxed and safe. Every check must pass.
 3. Links: every target from `scripts/mappings.sh .dotter/global.toml <profile>` exists.
    Non-template targets are symlinks into this repo (directories hold one symlink per
-   repo file); template targets (CLAUDE.md, the two AGENTS.md) are regular files.
+   repo file); template targets (CLAUDE.md, GEMINI.md, the two AGENTS.md) are regular files.
    List anything dangling or still a plain file at a managed path.
 4. Isolation: on `personal`, nothing work-only is deployed (no ~/.9to5rc, no
    pr-it or update-pr-* skills, and no `homebase`,
@@ -173,7 +171,7 @@ repo or my home directory; report results as a pass/fail list.
 9. Git: `git config --get user.email` returns the expected address for this machine,
    and ~/.gitconfig.local exists if this is the work machine.
 10. Known manual items from "Machine-specific, not in this repo" (aicodemetricsd,
-    Keychain item, docker compose plugin, Claude/codex CLIs): report which are present.
+    Keychain item, docker compose plugin): report which are present.
 ```
 
 ## Shell (`~/.zshrc`)
